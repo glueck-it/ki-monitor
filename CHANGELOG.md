@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 (2026-12-29)
+
+- Program rows: color now relates to all cores of the machine (yellow from 50 %, red from 90 %) instead of a single core. The combined
+  CPU history on top follows the same rule.
+- Program rows: full height is the peak of the row, at least one core, so the history stays readable above one core.
+
 ## 1.2.0 (2026-12-29)
 
 - New browser view. A strip on top shows how many cores and how much memory are in use, and by which program.

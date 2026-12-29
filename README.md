@@ -48,9 +48,9 @@ printed address.
 
 ## What it shows
 
-Under full load in dark mode: a local model and Claude Code use most of the 24 cores.
+The same view in dark mode; it follows the setting of your system.
 
-![KI-Monitor in dark mode under full load: 24 of 24 cores in use, most of them by the Strata model server and Claude Code](assets/ki-monitor-dark-load.png)
+![KI-Monitor in dark mode: cores and memory in use, one row per AI program with its CPU history](assets/ki-monitor-dark.png)
 
 - **AI programs and their descendants:** Claude Code, Claude Desktop, Codex, ChatGPT, Copilot, Gemini, Antigravity, Cursor, Windsurf, Kiro,
   VS Code, OpenCode and Aider.
@@ -61,7 +61,7 @@ Under full load in dark mode: a local model and Claude Code use most of the 24 c
   "Claude Code (CLI)" the command in a terminal.
 - **Cores and memory in use:** two strips on top, divided by program, with the CPU and network history of all AI programs combined next to them.
 - **One row per program** with the number of cores it keeps busy and its history over the last 150 measurements (5 minutes by default), all on the same time axis.
-- **CPU per process:** 100 % means one core is fully used. Processes turn yellow at 50 % and red at 90 %; a program row turns yellow above one core.
+- **CPU per process:** 100 % means one core is fully used. Processes turn yellow at 50 % and red at 90 % of one core, program rows at 50 % and 90 % of all cores.
 - **Network targets:** service, operator (Anthropic, Google, Microsoft, GitHub, Cloudflare, Fastly) or the peer process on the same machine.
 - **Databases:** recognized by program, or by the usual port and then marked as a guess ("vermutlich", "?").
 - **Scripts without AI** (Node.js, PHP, Python, PowerShell, Bash and others) are hidden until you tick "Skripte ohne KI" or press `a`.

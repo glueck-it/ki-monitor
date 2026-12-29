@@ -94,8 +94,8 @@ function render() {
   drawRuler("cpuRuler", snap.cores, "Kerne");
   drawRuler("memRuler", snap.memTotal / 2 ** 30, "GB");
   const rate = counted(), net = lanes[rate ? "rate" : "conns"];
-  renderTotal("aiCpu", "KI-CPU", p => p.ai.cpu / 100, v => count(v) + (count(v) === "1,0" ? " Kern" : " Kerne"), count);
-  renderTotal("aiNet", "KI-Netz nach außen", p => rate ? p.ai.rate : p.ai.conns, net.tip, net.format, !rate);
+  renderTotal("aiCpu", "KI-CPU", p => p.ai.cpu / 100, v => count(v) + (count(v) === "1,0" ? " Kern" : " Kerne"), count, [snap.cores * .5, snap.cores * .9]);
+  renderTotal("aiNet", "KI-Netz nach außen", p => rate ? p.ai.rate : p.ai.conns, net.tip, net.format, undefined, !rate);
   setText($("scriptsLabel"), `${SCRIPTS} (${snap.procs.filter(p => p.group === SCRIPTS).length})`);
   if (netTab) renderNet(); else { renderRows(); renderEvents(); }
 }
@@ -157,7 +157,7 @@ function choose(name) {
 
 // Mini-Verlauf aller KI-Programme zusammen, auf derselben Zeitachse wie die Programmzeilen.
 const totals = new Map();
-function renderTotal(id, label, value, format, formatPeak, line = false) {
+function renderTotal(id, label, value, format, formatPeak, levels, line = false) {
   let t = totals.get(id);
   if (!t) {
     totals.set(id, t = { chart: newLane(k => t.format(t.values[k])), text: el("p") });
@@ -167,7 +167,7 @@ function renderTotal(id, label, value, format, formatPeak, line = false) {
   t.values = snap.history.map(value);
   const peak = Math.max(0, ...t.values);
   t.chart.classList.toggle("line", line);
-  if (line) drawLine(t.chart, t.values); else drawBars(t.chart, t.values, Math.max(1, peak));
+  if (line) drawLine(t.chart, t.values); else drawBars(t.chart, t.values, Math.max(1, peak), levels);
   setText(t.text, `${label}: ${format(t.values.at(-1) || 0)} · Spitze ${formatPeak(peak)}`);
 }
 
@@ -192,7 +192,7 @@ const LANE = 150; // Messungen in der Zeitachse der Programme, wie maxHistory in
 const counted = () => snap.links.some(l => l.counted);
 const perSecond = v => bytes(v) + "/s";
 const lanes = {
-  cpu: { head: "Kerne", title: "Belegte Kerne, alle Prozesse des Programms zusammen", lane: "Volle Höhe: ein Kern. Gelb: mehr als ein Kern.", format: cores, tip: v => cores(v) + " Kerne" },
+  cpu: { head: "Kerne", title: "Belegte Kerne, alle Prozesse des Programms zusammen", lane: "Volle Höhe: Spitze der Zeile, mindestens ein Kern. Gelb ab der Hälfte aller Kerne, rot ab 90 %.", format: cores, tip: v => cores(v) + " Kerne" },
   rate: { head: "Datenrate", title: "Empfangen und gesendet zusammen, auch Verbindungen auf diesem Rechner", lane: "Volle Höhe: Spitze der Zeile", format: perSecond, tip: perSecond },
   conns: { head: "Verbindungen", title: "Offene TCP-Verbindungen, auch auf diesem Rechner", lane: "Offene Verbindungen, volle Höhe: Spitze der Zeile", format: String, tip: v => plural(v, "Verbindung", "Verbindungen") },
 };
@@ -229,7 +229,7 @@ function renderGroups() {
     c.chart.classList.toggle("line", field === "conns");
     if (field === "conns") drawLine(c.chart, values);
     else if (field === "rate") drawBars(c.chart, values, Math.max(1, ...values));
-    else drawBars(c.chart, values, 100, [100, Infinity]);
+    else drawBars(c.chart, values, Math.max(100, ...values), [50 * snap.cores, 90 * snap.cores]);
   });
 }
 
@@ -345,7 +345,7 @@ function drawBars(s, values, top, levels = [Infinity, Infinity]) {
   values.forEach((v, k) => {
     if (v / top < .015) return;
     const y = (20 - Math.max(1, Math.min(1, v / top) * 20)).toFixed(1);
-    d[v >= levels[1] ? 2 : v > levels[0] ? 1 : 0] += `M${slots - values.length + k},20V${y}h1.02V20z`;
+    d[v >= levels[1] ? 2 : v >= levels[0] ? 1 : 0] += `M${slots - values.length + k},20V${y}h1.02V20z`;
   });
   d.forEach((p, i) => s.children[i].setAttribute("d", p));
 }

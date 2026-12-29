@@ -1,4 +1,4 @@
-/* Farbe bedeutet hier Last: Petrol = belegt, Gelb = viel, Rot = Kern voll. Alles andere bleibt neutral.
+/* Farbe bedeutet hier Last: Petrol = belegt, Gelb = viel, Rot = fast voll. Alles andere bleibt neutral.
    Dunkle und helle Flächen entstehen nur über color-scheme, die Farben stehen einmal. */
 :root {
   color-scheme: light dark;

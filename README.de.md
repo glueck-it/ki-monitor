@@ -41,14 +41,15 @@ Tasten in der Konsole: `↑` `↓` `Bild↑` `Bild↓` Prozess wählen, `Enter` 
 Browser-Ansicht eines Servers: dort `./ki-monitor-linux-amd64 -web -port 8777` starten, auf dem eigenen Rechner
 `ssh -L 8777:127.0.0.1:8777 <server>` und dann die ausgegebene Adresse öffnen.
 
-Farbe steht für Last: Bei einem Prozess werden CPU-Wert und Verlauf ab 50 % eines Kerns gelb, ab 90 % rot. In der Browser-Ansicht wird die
-Zeile eines Programms gelb, wenn es mehr als einen Kern belegt.
+Farbe steht für Last: Bei einem Prozess werden CPU-Wert und Verlauf ab 50 % eines Kerns gelb, ab 90 % rot. In der Browser-Ansicht
+richtet sich die Farbe einer Programmzeile nach allen Kernen des Rechners: gelb ab 50 %, rot ab 90 %. Ihre volle Höhe ist die eigene Spitze,
+mindestens ein Kern.
 
 ## Was angezeigt wird
 
-Unter Volllast in der dunklen Ansicht: Ein lokales Modell und Claude Code belegen den größten Teil der 24 Kerne.
+Dieselbe Ansicht dunkel; sie richtet sich nach der Einstellung deines Systems.
 
-![KI-Monitor in der dunklen Ansicht unter Volllast: 24 von 24 Kernen belegt, die meisten durch den Modell-Server Strata und Claude Code](assets/ki-monitor-dark-load.png)
+![KI-Monitor in der dunklen Ansicht: belegte Kerne und Arbeitsspeicher, je KI-Programm eine Zeile mit CPU-Verlauf](assets/ki-monitor-dark.png)
 
 - **Belegte Kerne und Arbeitsspeicher** oben in der Browser-Ansicht, aufgeteilt nach Programmen. Daneben laufen CPU und Netz aller
   KI-Programme zusammen; beim Netz zählt dort nur, was den Rechner verlässt.
