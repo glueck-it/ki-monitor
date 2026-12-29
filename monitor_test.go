@@ -39,6 +39,19 @@ func TestClassify(t *testing.T) {
 		{"java", `java -cp x org.elasticsearch.bootstrap.Elasticsearch`, class{Lang: "Java", DB: "Elasticsearch"}},
 		{"conhost.exe", ``, class{Helper: true}},
 		{"notepad.exe", `notepad claude.js`, class{}},
+		{"strata-desktop.exe", ``, class{AI: "Strata", Form: formDesktop}},
+		{"strata-vision.exe", ``, class{AI: "Strata", Form: formServer}},
+		{"python.exe", `C:\Programs\Strata\control\python\python.exe -m strata_control.runtime --host app-1`, class{AI: "Strata", Form: formServer, Lang: "Python"}},
+		{"python3", `python3 /home/x/strata_control_test/a.py`, class{Lang: "Python"}},
+		{"Jan-Desktop", ``, class{AI: "Jan", Form: formDesktop}},
+		{"koboldcpp-linux-x64", ``, class{AI: "KoboldCpp", Form: formServer}},
+		{"local-ai-v5.3.1-linux-amd64", ``, class{AI: "LocalAI", Form: formServer}},
+		{"Inference.Service.Agent.exe", ``, class{AI: "Foundry Local", Form: formServer}},
+		{"com.docker.llama-server.exe", ``, class{AI: "Docker Model Runner", Form: formServer}},
+		{"chat.exe", `"C:\Users\x\gpt4all\bin\chat.exe"`, class{AI: "GPT4All", Form: formDesktop}},
+		{"chat.exe", `C:\x\chat.exe`, class{}},
+		{"python", `/opt/text-generation-webui/installer_files/env/bin/python server.py --api`, class{AI: "TextGen", Form: formServer, Lang: "Python"}},
+		{"python", `python -m sglang.launch_server --model-path x`, class{AI: "SGLang", Form: formServer, Lang: "Python"}},
 	}
 	for _, tt := range tests {
 		if got := classify([]string{tt.name}, tt.cmd); got != tt.want {
@@ -73,13 +86,21 @@ func TestForm(t *testing.T) {
 }
 
 func TestModel(t *testing.T) {
-	for _, tt := range [][3]string{
-		{"Claude Code", `claude.exe --model claude-opus-5-6 -p`, "claude-opus-5-6"},
-		{"llama.cpp", `llama-server -m "C:\a b\x.gguf" -c 4`, `C:\a b\x.gguf`},
-		{"Aider", `python -m aider`, ""}, // -m ist hier das Python-Modul
+	for _, tt := range []struct {
+		c         class
+		cmd, want string
+	}{
+		{class{AI: "Claude Code"}, `claude.exe --model claude-opus-5-6 -p`, "claude-opus-5-6"},
+		{class{AI: "llama.cpp"}, `llama-server -m "C:\a b\x.gguf" -c 4`, `C:\a b\x.gguf`},
+		{class{AI: "Aider"}, `python -m aider`, ""}, // -m ist hier das Python-Modul
+		{class{AI: "Strata"}, `strata.exe --serve --pack D:\p --native D:\m\Qwen-00001-of-00002.gguf --ple-gguf D:\m\b.gguf`, `D:\m\Qwen-00001-of-00002.gguf`},
+		{class{}, `neuer-server --model "/a b/x.GGUF"`, "/a b/x.GGUF"},
+		{class{}, `curl -o x.gguf https://example.org/x.gguf`, ""},
+		{class{}, `werkzeug --model fast`, ""},
+		{class{Lang: "Bash"}, `bash -c "llama-server -m x.gguf"`, ""}, // ruft nur auf
 	} {
-		if got := modelArg(tt[0], tt[1]); got != tt[2] {
-			t.Errorf("%s: %q", tt[1], got)
+		if got := modelArg(tt.c, tt.cmd); got != tt.want {
+			t.Errorf("%s: %q", tt.cmd, got)
 		}
 	}
 	dir := t.TempDir()
@@ -163,6 +184,24 @@ func TestOrphanKeepsGroup(t *testing.T) {
 	}
 	if groups["php"] != "Claude Code (CLI)" || groups["sort"] != "Claude Code (CLI)" || groups["node"] != groupScripts {
 		t.Errorf("%v", groups)
+	}
+}
+
+// TestUnknownModelServer: Ein unbekanntes Programm mit geladenem Modell bildet eine eigene Gruppe, unter einem
+// KI-Programm bleibt es dagegen in dessen Gruppe.
+func TestUnknownModelServer(t *testing.T) {
+	metas := map[procKey]meta{
+		{1, 1}: {name: "neuer-server.exe", model: "x.gguf"},
+		{2, 1}: {name: "claude.exe", class: class{AI: "Claude Code", Form: formCLI}},
+		{3, 2}: {name: "python.exe", model: "x.gguf", class: class{Lang: "Python"}},
+	}
+	raws := []rawProc{{PID: 1, Start: 1}, {PID: 2, Start: 1}, {PID: 3, PPID: 2, Start: 2}}
+	groups := map[int]string{}
+	for _, p := range buildProcs(raws, metas, netTable{}, nil, nil) {
+		groups[p.PID] = p.Group
+	}
+	if groups[1] != "neuer-server (Modell-Server)" || groups[3] != "Claude Code (CLI)" {
+		t.Errorf("Gruppen: %v", groups)
 	}
 }
 

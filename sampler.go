@@ -255,10 +255,8 @@ func readMeta(r rawProc) meta {
 	cmd, names := readCmd(r)
 	cmd, names[0] = printable(cmd), printable(names[0])
 	m := meta{name: names[0], cmd: cmd, class: classify(names, cmd)}
-	if m.AI != "" {
-		if arg := modelArg(m.AI, cmd); arg != "" {
-			m.model = modelLabel(arg)
-		}
+	if arg := modelArg(m.class, cmd); arg != "" {
+		m.model = modelLabel(arg)
 	}
 	if r := []rune(m.cmd); len(r) > maxCmd {
 		m.cmd = string(r[:maxCmd]) + "…"
@@ -352,6 +350,9 @@ func buildProcs(raws []rawProc, metas map[procKey]meta, conns netTable, cpu map[
 		}
 		if p.Group == "" {
 			switch {
+			case p.Model != "": // unbekanntes Programm, das ein Modell geladen hat
+				p.AI, p.Form = strings.TrimSuffix(p.Name, ".exe"), formServer
+				p.Group = p.AI + " (" + formServer + ")"
 			case p.DB != "":
 				p.Group = groupDB
 			case p.Lang != "":

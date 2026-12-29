@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 (2026-12-29)
+
+- Recognizes more local model servers and apps: Strata, RustingStrata, Jan, GPT4All, AnythingLLM, Cherry Studio, Msty, LocalAI,
+  Lemonade, llamafile, llama-swap, mistral.rs, SGLang, TextGen, TabbyAPI, RamaLama, LiteLLM, Foundry Local, Docker Model Runner,
+  and the headless LM Studio daemon.
+- An unknown program that is started with a GGUF model file now gets its own card, named after the program.
+- Shows the loaded model for these programs as well.
+- Fixed: KoboldCpp was not recognized under its Linux download name (`koboldcpp-linux-x64`).
+
 ## 1.0.0 (2026-12-29)
 
 First public release.

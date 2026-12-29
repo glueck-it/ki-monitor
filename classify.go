@@ -56,7 +56,37 @@ var aiNames = map[string]program{
 	"llama-cli":       {"llama.cpp", formCLI},
 	"koboldcpp":       {"KoboldCpp", formServer},
 	"vllm":            {"vLLM", formServer},
+	"llama":           {"llama.cpp", formServer},
+	"strata":          {"Strata", formServer},
+	"strata-desktop":  {"Strata", formDesktop},
+	"rustingstrata":   {"RustingStrata", formServer},
+	"llmster":         {"LM Studio", formServer},
+	"jan":             {"Jan", formDesktop},
+	"jan-desktop":     {"Jan", formDesktop},
+	"anythingllm":     {"AnythingLLM", formDesktop},
+	"cherry studio":   {"Cherry Studio", formDesktop},
+	"cherrystudio":    {"Cherry Studio", formDesktop},
+	"msty":            {"Msty", formDesktop},
+	"msty-local":      {"Msty", formServer},
+	"local-ai":        {"LocalAI", formServer},
+	"lemond":          {"Lemonade", formServer},
+	"lemonadeserver":  {"Lemonade", formServer},
+	"lemonade-server": {"Lemonade", formServer},
+	"lemonade-app":    {"Lemonade", formDesktop},
+	"lemonade":        {"Lemonade", formCLI},
+	"llamafile":       {"llamafile", formServer},
+	"llama-swap":      {"llama-swap", formServer},
+	"mistralrs":       {"mistral.rs", formServer},
+	"sglang":          {"SGLang", formServer},
+	"ramalama":        {"RamaLama", formServer},
+	"litellm":         {"LiteLLM", formServer},
+
+	"com.docker.llama-server": {"Docker Model Runner", formServer},
+	"inference.service.agent": {"Foundry Local", formServer},
 }
+
+// Programme, deren Dateiname Variante, Version oder Plattform trägt, z. B. "koboldcpp-linux-x64" oder "strata-vision".
+var aiPrefixes = []string{"strata", "rustingstrata", "koboldcpp", "local-ai", "llamafile"}
 
 // KI-Programme, die als Node- oder Python-Skript laufen, verrät nur die Kommandozeile.
 var aiCommands = []struct {
@@ -71,6 +101,12 @@ var aiCommands = []struct {
 	{regexp.MustCompile(`(-m |/bin/|/scripts/)aider\b`), program{"Aider", ""}},
 	{regexp.MustCompile(`(-m |/bin/|/scripts/)vllm\b`), program{"vLLM", formServer}},
 	{regexp.MustCompile(`(/bin/|/scripts/)open-webui\b`), program{"Open WebUI", formServer}},
+	{regexp.MustCompile(`(-m |/)strata(_control|_cli|\.py)\b`), program{"Strata", formServer}},
+	{regexp.MustCompile(`(-m |/bin/|/scripts/)sglang\b`), program{"SGLang", formServer}},
+	{regexp.MustCompile(`(/bin/|/scripts/)ramalama\b`), program{"RamaLama", formServer}},
+	{regexp.MustCompile(`(/bin/|/scripts/)litellm\b`), program{"LiteLLM", formServer}},
+	{regexp.MustCompile(`/(text-generation-webui|textgen)[^/ ]*/.*\bserver\.py`), program{"TextGen", formServer}},
+	{regexp.MustCompile(`/tabbyapi/.*\b(main|start)\.py`), program{"TabbyAPI", formServer}},
 	{regexp.MustCompile(`/comfyui/main\.py`), program{"ComfyUI", formServer}},
 	{regexp.MustCompile(`/\.vscode-server(-insiders)?/`), program{"VS Code", formEditor}}, // Remote-SSH, WSL
 }
@@ -153,6 +189,9 @@ var (
 	desktopBundled = regexp.MustCompile(`/claude(-data/[^/]+)?/claude-code/\d`)
 	modelLong      = regexp.MustCompile(`\s--model[= ](?:"([^"]+)"|(\S+))`)
 	modelShort     = regexp.MustCompile(`\s-m (?:"([^"]+)"|(\S+))`)
+	// Eine geladene GGUF-Datei verrät auch einen Modell-Server, dessen Namen die Tabellen nicht kennen.
+	modelFile = regexp.MustCompile(`(?i)\s--?(?:m|model[\w-]*|native|gguf[\w-]*)[= ](?:"([^"]+\.gguf)"|(\S+\.gguf))`)
+	gpt4all   = regexp.MustCompile(`^"?[^"]*/gpt4all/bin/chat(\.exe)?("|\s|$)`)
 )
 
 var extensionHosts = map[string]string{
@@ -197,7 +236,13 @@ func classify(names []string, cmd string) class {
 	for _, name := range names {
 		n := normName(name)
 		if c.AI == "" {
-			c.AI, c.Form = aiNames[n].AI, aiNames[n].Form
+			p := aiNames[n]
+			for _, prefix := range aiPrefixes {
+				if p.AI == "" && strings.HasPrefix(n, prefix+"-") {
+					p = aiNames[prefix]
+				}
+			}
+			c.AI, c.Form = p.AI, p.Form
 		}
 		if c.Lang == "" {
 			c.Lang = langNames[n]
@@ -216,6 +261,9 @@ func classify(names []string, cmd string) class {
 				break
 			}
 		}
+	}
+	if c.AI == "" && c.Lang == "" && gpt4all.MatchString(low) { // heißt als Prozess nur "chat"
+		c.AI, c.Form = "GPT4All", formDesktop
 	}
 	if c.DB == "" {
 		for part, db := range dbCommands {
@@ -241,11 +289,18 @@ func classify(names []string, cmd string) class {
 	return c
 }
 
-// modelArg liest das Modell aus der Kommandozeile eines KI-Programms ("" = nicht genannt).
-func modelArg(ai, cmd string) string {
-	m := modelLong.FindStringSubmatch(cmd)
-	if m == nil && (ai == "llama.cpp" || ai == "KoboldCpp") {
+// modelArg liest das Modell aus der Kommandozeile ("" = nicht genannt). Außerhalb der bekannten KI-Programme
+// zählt nur eine GGUF-Datei, und bei Shells nichts: Dort steht oft bloß, was sie aufrufen.
+func modelArg(c class, cmd string) string {
+	var m []string
+	if c.AI != "" {
+		m = modelLong.FindStringSubmatch(cmd)
+	}
+	if m == nil && (c.AI == "llama.cpp" || c.AI == "KoboldCpp") {
 		m = modelShort.FindStringSubmatch(cmd)
+	}
+	if m == nil && !shells[c.Lang] {
+		m = modelFile.FindStringSubmatch(cmd)
 	}
 	if m == nil {
 		return ""

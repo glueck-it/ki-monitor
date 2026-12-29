@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const version = "1.0.0"
+const version = "1.1.0"
 
 const about = "KI-Monitor " + version + ` – zeigt, was KI-Programme auf diesem Rechner starten und wohin sie sich verbinden.
 Produktseite: https://dozent.net/produkte/ki-monitor

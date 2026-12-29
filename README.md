@@ -49,7 +49,10 @@ printed address.
 ## What it shows
 
 - **AI programs and their descendants:** Claude Code, Claude Desktop, Codex, ChatGPT, Copilot, Gemini, Antigravity, Cursor, Windsurf, Kiro,
-  VS Code, OpenCode, Aider, Ollama, llama.cpp, LM Studio, KoboldCpp, vLLM, Open WebUI and ComfyUI.
+  VS Code, OpenCode and Aider.
+- **Local models:** Ollama, Strata, RustingStrata, llama.cpp, LM Studio, Jan, GPT4All, AnythingLLM, Cherry Studio, Msty, KoboldCpp, LocalAI,
+  Lemonade, llamafile, llama-swap, mistral.rs, vLLM, SGLang, TextGen, TabbyAPI, RamaLama, LiteLLM, Foundry Local, Docker Model Runner,
+  Open WebUI and ComfyUI. Any other program started with a GGUF model file appears under its own name.
 - **Form:** CLI, desktop app, editor, model server, or the program it is embedded in. "Claude Code (VS Code)" is the extension,
   "Claude Code (CLI)" the command in a terminal.
 - **CPU per core:** 100 % means one core is fully used. The bar turns yellow at 50 % and red at 90 %.

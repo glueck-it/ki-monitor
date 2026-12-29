@@ -46,8 +46,11 @@ Der CPU-Balken wird ab 50 % eines Kerns gelb, ab 90 % rot. Der Verlauf daneben b
 ## Was angezeigt wird
 
 - **KI-Programme** mit den Prozessen, die sie starten: Claude Code, Claude Desktop, Codex, ChatGPT, Copilot, Gemini,
-  Antigravity, Cursor, Windsurf, Kiro, VS Code, OpenCode, Aider, Ollama, llama.cpp, LM Studio, KoboldCpp, vLLM,
-  Open WebUI und ComfyUI.
+  Antigravity, Cursor, Windsurf, Kiro, VS Code, OpenCode und Aider.
+- **Lokale Modelle:** Ollama, Strata, RustingStrata, llama.cpp, LM Studio, Jan, GPT4All, AnythingLLM, Cherry Studio, Msty, KoboldCpp,
+  LocalAI, Lemonade, llamafile, llama-swap, mistral.rs, vLLM, SGLang, TextGen, TabbyAPI, RamaLama, LiteLLM, Foundry Local,
+  Docker Model Runner, Open WebUI und ComfyUI. Jedes andere Programm, das mit einer GGUF-Modelldatei gestartet wurde,
+  erscheint unter seinem eigenen Namen.
 - **Form** in Klammern: `CLI`, `Desktop-App`, `Editor`, `Modell-Server` oder das Programm, in dem es steckt. „Claude Code
   (VS Code)“ ist die Erweiterung, „Claude Code (CLI)“ der Aufruf in einem Terminal, auch in dem von VS Code.
 - **Skriptprozesse** ohne KI (Node.js, PHP, Python, CMD, PowerShell, Bash, Java, .NET und weitere). Sie sind ausgeblendet, bis im
