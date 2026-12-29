@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"math"
 	"net"
 	"net/netip"
 	"slices"
@@ -123,6 +124,22 @@ func (t *linkTracker) update(procs []Proc, now int64, seconds float64, first boo
 	slices.SortFunc(gone, func(a, b Link) int { return cmp.Compare(b.ID, a.ID) })
 	t.open, t.ended = open, append(gone, t.ended...)
 	t.ended = t.ended[:min(len(t.ended), maxEnded)]
+}
+
+// load summiert die offenen Verbindungen: Datenrate je Gruppe, dazu Anzahl und Datenrate aller KI-Programme nach außen.
+func (t *linkTracker) load() (rates map[string]float64, aiConns int, aiRate float64) {
+	rates = map[string]float64{}
+	for _, l := range t.open {
+		rate := math.Round(l.RxRate + l.TxRate)
+		if l.Counted {
+			rates[l.Group] += rate
+		}
+		if isAIGroup(l.Group) && l.Scope != scopeHost {
+			aiConns++
+			aiRate += rate
+		}
+	}
+	return rates, aiConns, aiRate
 }
 
 // grown ist der Zuwachs eines Zählers. Ist er kleiner geworden, hat eine neue Verbindung dieselben Ports.

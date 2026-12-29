@@ -6,7 +6,7 @@ Zeigt, welche KI-Programme auf einem Rechner laufen, was sie starten und wie vie
 Arbeitsspeicher, Netzwerkverbindungen und Datenbanken. Eine Programmdatei für Windows oder Linux, ohne Installation und
 ohne Adminrechte.
 
-![Prozessansicht: oben je KI-Programm eine Karte, darunter der Prozessbaum von Claude Code mit CPU, Speicher und Netzwerkzielen](assets/ki-monitor-processes.png)
+![Prozessansicht: oben die belegten Kerne und der Arbeitsspeicher, darunter je KI-Programm eine Zeile mit CPU-Verlauf und der Prozessbaum von Claude Code](assets/ki-monitor-processes.png)
 
 ## Start
 
@@ -41,10 +41,14 @@ Tasten in der Konsole: `↑` `↓` `Bild↑` `Bild↓` Prozess wählen, `Enter` 
 Browser-Ansicht eines Servers: dort `./ki-monitor-linux-amd64 -web -port 8777` starten, auf dem eigenen Rechner
 `ssh -L 8777:127.0.0.1:8777 <server>` und dann die ausgegebene Adresse öffnen.
 
-Der CPU-Balken wird ab 50 % eines Kerns gelb, ab 90 % rot. Der Verlauf daneben behält die Farbe der letzten Spitze.
+Farbe steht für Last: Bei einem Prozess werden CPU-Wert und Verlauf ab 50 % eines Kerns gelb, ab 90 % rot. In der Browser-Ansicht wird die
+Zeile eines Programms gelb, wenn es mehr als einen Kern belegt.
 
 ## Was angezeigt wird
 
+- **Belegte Kerne und Arbeitsspeicher** oben in der Browser-Ansicht, aufgeteilt nach Programmen. Daneben laufen CPU und Netz aller
+  KI-Programme zusammen; beim Netz zählt dort nur, was den Rechner verlässt.
+- **Je Programm eine Zeile** mit dem Verlauf der letzten 150 Messungen (in der Grundeinstellung 5 Minuten), alle auf derselben Zeitachse.
 - **KI-Programme** mit den Prozessen, die sie starten: Claude Code, Claude Desktop, Codex, ChatGPT, Copilot, Gemini,
   Antigravity, Cursor, Windsurf, Kiro, VS Code, OpenCode und Aider.
 - **Lokale Modelle:** Ollama, Strata, RustingStrata, llama.cpp, LM Studio, Jan, GPT4All, AnythingLLM, Cherry Studio, Msty, KoboldCpp,
@@ -66,7 +70,8 @@ Jeder Prozess zählt in genau einer Gruppe, nämlich beim nächsten KI-Programm 
 
 ### Reiter „Netzwerk“
 
-Er dreht die Sicht um: eine Zeile je Ziel, dazu die Prozesse, die es ansprechen, offene und zuletzt beendete Verbindungen (höchstens 300)
+Er dreht die Sicht um. Die Programmzeilen zeigen dann das Netz statt der CPU: die Datenrate, wenn das System sie freigibt, sonst die Zahl
+der offenen Verbindungen. Darunter steht eine Zeile je Ziel, dazu die Prozesse, die es ansprechen, offene und zuletzt beendete Verbindungen (höchstens 300)
 und ein Verlauf. Filtern lässt sich nach Gruppe, Prozess, Suchtext und Art des Ziels (Internet, eigenes Netz, dieser Rechner, Datenbanken). Ein
 Klick auf eine Zeile zeigt jede einzelne Verbindung. Erfasst sind die Prozesse, die der KI-Monitor verfolgt (KI-Programme und was sie starten,
 Skripte, Datenbanken), nicht alle Programme des Rechners. In der Konsole gibt es den Reiter nicht.
@@ -81,8 +86,8 @@ der Verbindungen liest der KI-Monitor nicht.
 
 ## Grenzen
 
-- CPU je Prozess und Gruppe: 100 % heißt ein voll ausgelasteter Kern, 400 % sind vier. Der Task-Manager teilt dagegen durch
-  alle Kerne. „CPU gesamt“ oben ist der Anteil aller Kerne.
+- CPU je Prozess: 100 % heißt ein voll ausgelasteter Kern, 400 % sind vier. Der Task-Manager teilt dagegen durch
+  alle Kerne. Je Programm steht die Summe seiner Prozesse in Kernen. „CPU gesamt“ in der Konsole ist der Anteil aller Kerne.
 - Arbeitsspeicher ist der private Anteil. Gemeinsam genutzter Speicher, etwa der Puffer von PostgreSQL, ist nicht enthalten.
 - Er beobachtet nur: Er blockiert nichts und schlägt keinen Alarm.
 - Netzwerk umfasst TCP, nicht UDP. HTTP/3 und DNS fehlen also, ebenso Verbindungen, die kürzer leben als der Messabstand. Eine leere

@@ -301,7 +301,7 @@ func render(snap Snapshot, v view, procs []Proc, hidden string, width int) (head
 }
 
 func renderGroups(snap Snapshot, scripts bool, line func(code, s string) string) []string {
-	out := []string{"", line(dim, fmt.Sprintf("%-32s %8s %7s %9s %12s  %s", "Gruppe", "Prozesse", "% Kern", "RAM", "Verbindungen", "CPU-Verlauf"))}
+	out := []string{"", line(dim, fmt.Sprintf("%-32s %8s %7s %9s %12s  %s", "Gruppe", "Prozesse", "Kerne", "RAM", "Verbindungen", "CPU-Verlauf"))}
 	for _, g := range snap.Groups {
 		if g.Name == groupScripts && !scripts {
 			continue
@@ -311,7 +311,7 @@ func renderGroups(snap Snapshot, scripts bool, line func(code, s string) string)
 			values = append(values, p.CPU[g.Name])
 		}
 		out = append(out, line("", fmt.Sprintf("%-32s %8d %7s %9s %12d  %s",
-			g.Name, g.Procs, num(g.CPU), size(g.Mem), g.Conns, spark(values, slices.Max(append([]float64{10}, values...))))))
+			g.Name, g.Procs, strings.Replace(fmt.Sprintf("%.2f", g.CPU/100), ".", ",", 1), size(g.Mem), g.Conns, spark(values, slices.Max(append([]float64{10}, values...))))))
 	}
 	return out
 }

@@ -75,10 +75,24 @@ type Group struct {
 	Conns int     `json:"conns"`
 }
 
+// Point ist eine Messung im Verlauf der Gruppen.
 type Point struct {
-	T   int64              `json:"t"`
-	CPU map[string]float64 `json:"cpu"`
+	T     int64              `json:"t"`
+	CPU   map[string]float64 `json:"cpu"`
+	Conns map[string]int     `json:"conns"` // offene Verbindungen
+	Rate  map[string]float64 `json:"rate"`  // empfangen und gesendet, Byte je Sekunde
+	AI    AILoad             `json:"ai"`
 }
+
+// AILoad fasst alle KI-Programme zusammen. Beim Netz zählt nur, was den Rechner verlässt; Verbindungen zwischen
+// zwei KI-Programmen auf demselben Rechner stünden sonst doppelt in der Summe.
+type AILoad struct {
+	CPU   float64 `json:"cpu"`
+	Conns int     `json:"conns"`
+	Rate  float64 `json:"rate"`
+}
+
+func isAIGroup(name string) bool { return name != groupDB && name != groupScripts }
 
 type Event struct {
 	T      int64  `json:"t"`
@@ -216,9 +230,13 @@ func (s *Sampler) sample() error {
 			p.MemHist = appendHist(old.MemHist, float64(p.Mem>>20))
 		}
 		s.recordEvents(procs, now.UnixMilli())
-		p := Point{T: now.UnixMilli(), CPU: map[string]float64{}}
+		p := Point{T: now.UnixMilli(), CPU: map[string]float64{}, Conns: map[string]int{}}
+		p.Rate, p.AI.Conns, p.AI.Rate = s.links.load()
 		for _, g := range groups {
-			p.CPU[g.Name] = g.CPU
+			p.CPU[g.Name], p.Conns[g.Name] = g.CPU, g.Conns
+			if isAIGroup(g.Name) {
+				p.AI.CPU += g.CPU
+			}
 		}
 		s.history = append(s.history, p)
 		s.history = s.history[max(0, len(s.history)-maxHistory):]
@@ -342,7 +360,7 @@ func buildProcs(raws []rawProc, metas map[procKey]meta, conns netTable, cpu map[
 			}
 		} else {
 			ancestors(r, func(a rawProc) bool {
-				if g := shown[procKey{a.PID, a.Start}].Group; g != groupDB && g != groupScripts {
+				if g := shown[procKey{a.PID, a.Start}].Group; isAIGroup(g) {
 					p.Group = g
 				}
 				return p.Group != ""

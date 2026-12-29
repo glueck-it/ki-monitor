@@ -16,6 +16,7 @@ const svg = (tag, cls) => {
 };
 const setText = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 const pct = v => v.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %";
+const cores = v => (v / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const SCRIPTS = "Skripte ohne KI"; // wie groupScripts in sampler.go
 const size = b => b >= 2 ** 30
   ? (b / 2 ** 30).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " GB"
@@ -37,7 +38,8 @@ function showTip(e, text) {
   tip.hidden = !text;
   if (!text) return;
   tip.textContent = text;
-  tip.style.left = Math.max(8, Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8)) + "px";
+  tip.style.left = 0; // sonst bricht er am rechten Rand um, bevor seine Breite gemessen ist
+  tip.style.left = Math.max(8, Math.min(e.clientX + 12, document.documentElement.clientWidth - tip.offsetWidth - 8)) + "px";
   const above = e.clientY - tip.offsetHeight - 10;
   tip.style.top = (above > 0 ? above : e.clientY + 18) + "px";
 }
@@ -78,15 +80,22 @@ function showError(text) {
 }
 
 function render() {
-  const mem = snap.memUsed / snap.memTotal * 100;
   const os = { windows: "Windows", linux: "Linux" }[snap.os];
   setText($("host"), `${snap.host} · ${os} · ${snap.cores} logische Kerne · ${snap.total} Prozesse insgesamt`);
   setText($("version"), snap.version);
-  setText($("cpu"), pct(snap.cpu));
-  setText($("mem"), `${size(snap.memUsed)} von ${size(snap.memTotal)}`);
-  $("cpuBar").style.width = snap.cpu + "%";
-  $("memBar").style.width = mem + "%";
+  const busy = snap.cpu / 100 * snap.cores, count = v => v.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  setText($("cpu"), count(busy));
+  setText($("cpuOf"), `von ${snap.cores} Kernen belegt`);
+  setText($("mem"), size(snap.memUsed));
+  setText($("memOf"), `von ${size(snap.memTotal)} belegt`);
   renderGroups();
+  renderStrip("cpuStrip", snap.cores, busy, g => g.cpu / 100, v => count(v) + " Kerne");
+  renderStrip("memStrip", snap.memTotal, snap.memUsed, g => g.mem, size);
+  drawRuler("cpuRuler", snap.cores, "Kerne");
+  drawRuler("memRuler", snap.memTotal / 2 ** 30, "GB");
+  const rate = counted(), net = lanes[rate ? "rate" : "conns"];
+  renderTotal("aiCpu", "KI-CPU", p => p.ai.cpu / 100, v => count(v) + (count(v) === "1,0" ? " Kern" : " Kerne"), count);
+  renderTotal("aiNet", "KI-Netz nach außen", p => rate ? p.ai.rate : p.ai.conns, net.tip, net.format, !rate);
   setText($("scriptsLabel"), `${SCRIPTS} (${snap.procs.filter(p => p.group === SCRIPTS).length})`);
   if (netTab) renderNet(); else { renderRows(); renderEvents(); }
 }
@@ -97,53 +106,152 @@ function showTab(net) {
   $("netView").hidden = !net;
   $("tabProcs").setAttribute("aria-pressed", String(!net));
   $("tabNet").setAttribute("aria-pressed", String(net));
+  $(net ? "netTools" : "procTools").prepend($("search")); // ein Suchfeld für beide Listen
   showTip();
   if (snap) render();
 }
 
-function renderGroups() {
-  const groups = snap.groups.filter(g => $("scripts").checked || g.name !== SCRIPTS);
-  const names = new Set(groups.map(g => g.name));
-  for (const [name, c] of cards) if (!names.has(name)) { c.root.remove(); cards.delete(name); }
-  if (group && !names.has(group)) group = null;
-  groups.forEach((g, i) => {
-    let c = cards.get(g.name);
-    if (!c) cards.set(g.name, c = newCard(g.name));
-    if ($("groups").children[i] !== c.root) $("groups").insertBefore(c.root, $("groups").children[i] || null);
-    c.root.setAttribute("aria-pressed", String(group === g.name));
-    setText(c.big, pct(g.cpu));
-    setText(c.sub, `${size(g.mem)} · ${plural(g.procs, "Prozess", "Prozesse")}`);
-    setText(c.net, plural(g.conns, "Verbindung", "Verbindungen"));
-    const values = snap.history.map(p => p.cpu[g.name] || 0);
-    const top = Math.max(10, ...values);
-    // Die Breite steht für 150 Messungen; der Verlauf wächst von rechts herein.
-    const pts = values.map((v, k) => `${150 - values.length + k + 1},${(38 - v / top * 36).toFixed(1)}`);
-    c.line.setAttribute("d", "M" + pts.join("L"));
-    c.area.setAttribute("d", `M${150 - values.length + 1},40L${pts.join("L")}L150,40Z`);
-    setText(c.peak, `Verlauf, Spitze ${pct(Math.max(0, ...values))}`);
+// Das Band teilt die ganze Rechenleistung bzw. den ganzen Speicher auf: je Programm ein Abschnitt, dann alles
+// Übrige, der Rest ist frei.
+function renderStrip(id, total, used, value, format) {
+  const strip = $(id), width = strip.clientWidth;
+  const parts = snap.groups.filter(g => value(g) / total * width >= 4).sort((a, b) => value(b) - value(a))
+    .map(g => ({ name: g.name, v: value(g) }));
+  parts.push({ name: "", v: Math.max(0, used - parts.reduce((n, p) => n + p.v, 0)) });
+  while (strip.children.length > parts.length) strip.lastChild.remove();
+  parts.forEach((p, i) => {
+    const b = strip.children[i] || strip.appendChild(el("button"));
+    const label = p.name || "übrige Programme", px = p.v / total * width;
+    b.type = "button";
+    b.disabled = !p.name;
+    b.style.width = Math.max(0, px - 2) + "px";
+    b.className = p.name ? "" : "rest";
+    setText(b, label.replace(/ \(.*/, ""));
+    if (b.scrollWidth > b.clientWidth) setText(b, "");
+    b.setAttribute("aria-label", `${label}: ${format(p.v)}`);
+    b.setAttribute("aria-pressed", String(!!p.name && group === p.name));
+    b.onclick = () => choose(p.name);
+    b.onpointermove = e => showTip(e, `${label}\n${format(p.v)}`);
+    b.onpointerleave = () => showTip();
   });
 }
 
-function newCard(name) {
-  const c = { root: el("button", "card"), big: el("span", "big"), sub: el("span", "sub"), net: el("span", "sub"), peak: el("span", "sub"),
-    chart: svg("svg", ""), area: svg("path", "a"), line: svg("path", "l"), cross: svg("path", "x") };
-  c.root.type = "button";
-  c.root.title = "Nur diese Gruppe zeigen";
-  c.chart.setAttribute("viewBox", "0 0 150 40");
-  c.chart.setAttribute("preserveAspectRatio", "none");
-  c.chart.setAttribute("aria-hidden", "true");
-  c.chart.append(c.area, c.line, c.cross);
-  c.root.append(el("strong", "", name), c.big, c.sub, c.net, c.chart, c.peak);
-  c.root.onclick = () => { group = group === name ? null : name; render(); };
-  c.chart.onpointermove = e => {
-    const box = c.chart.getBoundingClientRect();
-    const h = snap.history;
-    const k = Math.min(h.length - 1, Math.max(0, Math.round((e.clientX - box.left) / box.width * 150) - 151 + h.length));
-    if (k < 0) return;
-    c.cross.setAttribute("d", `M${150 - h.length + k + 1},0V40`);
-    showTip(e, `${pct(h[k].cpu[name] || 0)} um ${time(h[k].t)}`);
+function drawRuler(id, total, unit) {
+  const step = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512].find(s => total / s <= 8) || total;
+  const marks = [];
+  for (let v = 0; v < total - step / 2; v += step) marks.push(v);
+  const text = [...marks, `${Math.round(total)} ${unit}`].join("|");
+  if ($(id).dataset.text === text) return;
+  $(id).dataset.text = text;
+  $(id).replaceChildren(...text.split("|").map((t, i) => {
+    const m = el("span", "", t);
+    m.style.left = (i < marks.length ? marks[i] / total * 100 : 100) + "%";
+    return m;
+  }));
+}
+
+function choose(name) {
+  group = group === name ? null : name;
+  render();
+}
+
+// Mini-Verlauf aller KI-Programme zusammen, auf derselben Zeitachse wie die Programmzeilen.
+const totals = new Map();
+function renderTotal(id, label, value, format, formatPeak, line = false) {
+  let t = totals.get(id);
+  if (!t) {
+    totals.set(id, t = { chart: newLane(k => t.format(t.values[k])), text: el("p") });
+    $(id).append(t.chart, t.text);
+  }
+  t.format = format;
+  t.values = snap.history.map(value);
+  const peak = Math.max(0, ...t.values);
+  t.chart.classList.toggle("line", line);
+  if (line) drawLine(t.chart, t.values); else drawBars(t.chart, t.values, Math.max(1, peak));
+  setText(t.text, `${label}: ${format(t.values.at(-1) || 0)} · Spitze ${formatPeak(peak)}`);
+}
+
+// newLane ist ein Verlauf über alle Messungen; der Strich am Zeiger steht in allen Verläufen an derselben Stelle.
+function newLane(text) {
+  const s = newBars(LANE);
+  s.append(svg("path", "x"));
+  const cross = d => document.querySelectorAll(".x").forEach(x => x.setAttribute("d", d));
+  s.onpointermove = e => {
+    const box = s.getBoundingClientRect(), h = snap.history;
+    const k = Math.min(h.length - 1, Math.floor((e.clientX - box.left) / box.width * LANE) - LANE + h.length);
+    cross(k < 0 ? "" : `M${LANE - h.length + k + .5},0V20`);
+    showTip(e, k < 0 ? "" : `${text(k)} um ${time(h[k].t)}`);
   };
-  c.chart.onpointerleave = () => { showTip(); c.cross.setAttribute("d", ""); };
+  s.onpointerleave = () => { showTip(); cross(""); };
+  return s;
+}
+
+const LANE = 150; // Messungen in der Zeitachse der Programme, wie maxHistory in sampler.go
+
+// Was die Programmzeilen zeigen, hängt am Reiter. Ohne freigegebene Datenmengen bleibt die Zahl der Verbindungen.
+const counted = () => snap.links.some(l => l.counted);
+const perSecond = v => bytes(v) + "/s";
+const lanes = {
+  cpu: { head: "Kerne", title: "Belegte Kerne, alle Prozesse des Programms zusammen", lane: "Volle Höhe: ein Kern. Gelb: mehr als ein Kern.", format: cores, tip: v => cores(v) + " Kerne" },
+  rate: { head: "Datenrate", title: "Empfangen und gesendet zusammen, auch Verbindungen auf diesem Rechner", lane: "Volle Höhe: Spitze der Zeile", format: perSecond, tip: perSecond },
+  conns: { head: "Verbindungen", title: "Offene TCP-Verbindungen, auch auf diesem Rechner", lane: "Offene Verbindungen, volle Höhe: Spitze der Zeile", format: String, tip: v => plural(v, "Verbindung", "Verbindungen") },
+};
+const laneField = () => !netTab ? "cpu" : counted() ? "rate" : "conns";
+
+function renderGroups() {
+  const groups = snap.groups.filter(g => $("scripts").checked || g.name !== SCRIPTS);
+  const field = laneField(), lane = lanes[field];
+  $("programs").dataset.lane = field;
+  setText($("nowHead"), lane.head);
+  $("nowHead").title = lane.title;
+  $("laneHead").title = lane.lane;
+  const shown = new Set(groups.map(g => g.name));
+  for (const [name, c] of cards) if (!shown.has(name)) { c.root.remove(); cards.delete(name); }
+  if (group && !shown.has(group)) group = null;
+  setText($("laneFrom"), `vor ${span(LANE * snap.interval).replace(" 0 s", "")}`);
+  groups.forEach((g, i) => {
+    let c = cards.get(g.name);
+    if (!c) cards.set(g.name, c = newProgram(g.name));
+    if ($("groups").children[i] !== c.root) $("groups").insertBefore(c.root, $("groups").children[i] || null);
+    c.root.toggleAttribute("data-on", group === g.name);
+    c.name.setAttribute("aria-pressed", String(group === g.name));
+    const values = snap.history.map(p => p[field][g.name] || 0);
+    setNumber(c.now, values.at(-1) || 0, lane.format);
+    setNumber(c.peak, Math.max(0, ...values), lane.format);
+    setText(c.mem, size(g.mem));
+    setNumber(c.procs, g.procs, String);
+    setNumber(c.conns, g.conns, String);
+    if (field === "rate") {
+      const sum = f => snap.links.reduce((n, l) => l.group === g.name ? n + l[f] : n, 0);
+      setNumber(c.rx, sum("rxRate"), perSecond);
+      setNumber(c.tx, sum("txRate"), perSecond);
+    }
+    c.chart.classList.toggle("line", field === "conns");
+    if (field === "conns") drawLine(c.chart, values);
+    else if (field === "rate") drawBars(c.chart, values, Math.max(1, ...values));
+    else drawBars(c.chart, values, 100, [100, Infinity]);
+  });
+}
+
+// setNumber nimmt Nullwerte optisch zurück, damit auffällt, was arbeitet.
+function setNumber(e, v, format) {
+  const text = format(v);
+  setText(e, text);
+  e.classList.toggle("zero", text === format(0));
+}
+
+function newProgram(name) {
+  const c = { root: el("tr"), name: el("button"), now: el("td", "n now"), peak: el("td", "n"), mem: el("td", "n p"), procs: el("td", "n"),
+    conns: el("td", "n o"), rx: el("td", "n v"), tx: el("td", "n v"), chart: newLane(k => lanes[laneField()].tip(snap.history[k][laneField()][name] || 0)) };
+  const [, program, form] = name.match(/^(.*?)(?: \((.*)\))?$/);
+  c.name.type = "button";
+  c.name.title = "Nur dieses Programm zeigen";
+  c.name.append(el("strong", "", program), el("span", "form", form ? "  " + form : ""));
+  const first = el("td"), lane = el("td", "lane");
+  first.append(c.name);
+  lane.append(c.chart);
+  c.root.append(first, c.now, lane, c.peak, c.mem, c.rx, c.tx, c.conns, c.procs);
+  c.root.onclick = () => choose(name);
   return c;
 }
 
@@ -176,12 +284,12 @@ function renderRows() {
     setText(r.label, p.name);
     setText(r.pid, " " + p.pid);
     setText(r.lang, p.lang || "");
-    setText(r.cpu, pct(p.cpu));
+    setNumber(r.cpu, p.cpu, pct);
+    r.cpu.classList.toggle("hot", p.cpu >= 50);
+    r.cpu.classList.toggle("max", p.cpu >= 90);
     setText(r.mem, size(p.mem));
-    r.cpuBar.style.width = Math.min(100, p.cpu) + "%";
-    r.cpuBar.className = p.cpu >= 90 ? "crit" : p.cpu >= 50 ? "warn" : "";
-    drawSpark(r.cpuSpark, p.cpuHist, 100);
-    drawSpark(r.memSpark, p.memHist, Math.max(1, ...p.memHist));
+    drawBars(r.cpuSpark, p.cpuHist, 100, [50, 90]);
+    drawLine(r.memSpark, p.memHist);
     r.proc = p;
     setText(r.net, p.net);
     r.net.disabled = !p.conns.length;
@@ -198,13 +306,12 @@ function renderRows() {
 
 function newRow(key) {
   const r = { tr: el("tr", "row"), name: el("button", "name"), label: el("span"), pid: el("small"), lang: el("td"),
-    cpu: el("span"), mem: el("span"), cpuBar: el("i"), cpuSpark: newSpark(), memSpark: newSpark(), net: el("button", "link"), info: el("td"),
+    cpu: el("span"), mem: el("span"), cpuSpark: newSpark(""), memSpark: newSpark("line"), net: el("button", "link"), info: el("td", "info"),
     detail: el("tr", "detail"), body: el("td"), shown: "" };
   const cell = (cls, ...kids) => { const td = el("td", cls); td.append(...kids); return td; };
-  const track = bar => { const t = el("div", "track"); t.append(bar); return t; };
   r.name.type = "button";
   r.name.append(r.label, r.pid);
-  r.tr.append(cell("", r.name), r.lang, cell("n", r.cpu, track(r.cpuBar)), cell("h", r.cpuSpark), cell("n", r.mem), cell("h", r.memSpark), cell("net", r.net), r.info);
+  r.tr.append(cell("", r.name), r.lang, cell("n", r.cpu), cell("h", r.cpuSpark), cell("n", r.mem), cell("h", r.memSpark), cell("net", r.net), r.info);
   hoverSpark(r.cpuSpark, () => r.proc.cpuHist, pct);
   hoverSpark(r.memSpark, () => r.proc.memHist, v => size(v * 2 ** 20));
   r.net.onpointermove = e => showTip(e, netLines(r.proc, 15).join("\n"));
@@ -222,20 +329,33 @@ function newRow(key) {
   return r;
 }
 
-function newSpark() {
-  const s = svg("svg", "spark");
-  s.setAttribute("viewBox", "0 0 60 20");
+function newBars(slots, cls = "") {
+  const s = svg("svg", cls);
+  s.setAttribute("viewBox", `0 0 ${slots} 20`);
   s.setAttribute("preserveAspectRatio", "none");
   s.setAttribute("aria-hidden", "true");
-  s.append(svg("path", "a"), svg("path", "l"));
+  s.append(svg("path", "b"), svg("path", "w"), svg("path", "c"));
   return s;
 }
+const newSpark = cls => newBars(60, "spark " + cls);
 
-function drawSpark(s, values, top) {
-  const x = k => 60 - values.length + k + 1;
-  const pts = values.map((v, k) => `${x(k)},${(19 - Math.min(1, v / top) * 18).toFixed(1)}`).join("L");
-  s.children[0].setAttribute("d", `M${x(0)},20L${pts}L60,20Z`);
-  s.children[1].setAttribute("d", "M" + pts);
+// drawBars zeichnet je Messung einen Balken, der letzte steht rechts. levels: ab wann gelb, ab wann rot.
+function drawBars(s, values, top, levels = [Infinity, Infinity]) {
+  const d = ["", "", ""], slots = s.viewBox.baseVal.width;
+  values.forEach((v, k) => {
+    if (v / top < .015) return;
+    const y = (20 - Math.max(1, Math.min(1, v / top) * 20)).toFixed(1);
+    d[v >= levels[1] ? 2 : v > levels[0] ? 1 : 0] += `M${slots - values.length + k},20V${y}h1.02V20z`;
+  });
+  d.forEach((p, i) => s.children[i].setAttribute("d", p));
+}
+
+// drawLine zeichnet nur die Oberkante, für Werte, die sich selten ändern: Als Fläche wären sie graue Klötze.
+function drawLine(s, values) {
+  const top = Math.max(1, ...values), first = s.viewBox.baseVal.width - values.length;
+  s.children[1].setAttribute("d", "");
+  s.children[2].setAttribute("d", "");
+  s.children[0].setAttribute("d", !values.some(v => v) ? "" : values.map((v, k) => `${k ? "L" : "M"}${first + k},${(19 - v / top * 17).toFixed(1)}h1`).join(""));
 }
 
 function hoverSpark(s, values, format) {
@@ -287,13 +407,13 @@ function renderEvents() {
   if (key === lastEvent) return;
   lastEvent = key;
   const items = events.map(e => {
-    const li = el("li");
-    li.append(`${time(e.t)} ${e.start ? "▶" : "■"} ${e.name} ${e.start ? "gestartet" : "beendet"}`,
+    const li = el("li", e.start ? "" : "gone");
+    li.append(el("time", "", time(e.t)), el("span", "", `${e.name} ${e.start ? "gestartet" : "beendet"}`),
       el("small", "", `${e.group}${e.parent ? " · von " + e.parent : ""} · PID ${e.pid}`), el("small", "", e.cmd));
     li.title = e.cmd;
     return li;
   });
-  $("events").replaceChildren(...(items.length ? items : [el("li", "", "Seit dem Start noch keine Änderung.")]));
+  $("events").replaceChildren(...(items.length ? items : [el("p", "hint", "Seit dem Start noch keine Änderung.")]));
 }
 
 // Netzwerk: eine Zeile je Ziel. Verbindungen zum selben Betreiber und Dienst gehören zusammen, auch über mehrere Adressen.
@@ -301,7 +421,7 @@ const targetKey = l => JSON.stringify([l.in, l.scope, l.who || l.addr, l.service
 
 function renderNet() {
   const q = $("search").value.trim().toLowerCase(), scope = $("scope").value;
-  const counted = snap.links.some(l => l.counted);
+  const volume = counted();
   if (onlyProc && !snap.links.some(l => l.pid + "-" + l.procStart === onlyProc.key)) onlyProc = null;
   const list = snap.links.filter(l => wanted(l.group) && ($("ended").checked || !l.end) &&
     (!scope || (scope === "db" ? l.db : l.scope === scope)) &&
@@ -324,12 +444,12 @@ function renderNet() {
   $("procFilter").hidden = !onlyProc;
   if (onlyProc) setText($("procFilter"), `nur ${onlyProc.label} ✕`);
   const sum = f => sorted.reduce((n, t) => n + t[f], 0);
-  setText($("netCount"), `${plural(sorted.length, "Ziel", "Ziele")} · ${sum("open")} offen` + (counted ? ` · ↓ ${bytes(sum("rxRate"))}/s ↑ ${bytes(sum("txRate"))}/s` : "") + (group ? ` · nur ${group}` : ""));
-  setText($("volumeHint"), counted ? "Datenmengen zählen ab dem Start des Monitors."
+  setText($("netCount"), `${plural(sorted.length, "Ziel", "Ziele")} · ${sum("open")} offen` + (volume ? ` · ↓ ${bytes(sum("rxRate"))}/s ↑ ${bytes(sum("txRate"))}/s` : "") + (group ? ` · nur ${group}` : ""));
+  setText($("volumeHint"), volume ? "Datenmengen zählen ab dem Start des Monitors."
     : snap.os === "windows" ? "Datenmengen gibt Windows nur frei, wenn der KI-Monitor als Administrator gestartet wurde."
     : "Datenmengen stehen hier nicht zur Verfügung.");
-  $("netView").classList.toggle("novolume", !counted);
-  setText($("netHist"), counted ? "Verlauf Datenrate" : "Verlauf offen");
+  $("netView").classList.toggle("novolume", !volume);
+  setText($("netHist"), volume ? "Verlauf Datenrate" : "Verlauf offen");
 
   const body = $("targets");
   const used = new Set();
@@ -353,9 +473,10 @@ function renderNet() {
     setText(r.rxRate, t.open && t.counted ? bytes(t.rxRate) + "/s" : "");
     setText(r.txRate, t.open && t.counted ? bytes(t.txRate) + "/s" : "");
     setText(r.last, t.open ? "jetzt" : time(t.last));
-    r.hist = counted ? rateHistory(t.links) : openHistory(t.links);
-    r.format = counted ? v => bytes(v) + "/s" : v => plural(v, "Verbindung", "Verbindungen");
-    drawSpark(r.spark, r.hist, Math.max(1, ...r.hist));
+    r.spark.classList.toggle("line", !volume);
+    r.hist = volume ? rateHistory(t.links) : openHistory(t.links);
+    r.format = volume ? perSecond : v => plural(v, "Verbindung", "Verbindungen");
+    if (volume) drawBars(r.spark, r.hist, Math.max(1, ...r.hist)); else drawLine(r.spark, r.hist);
     r.name.setAttribute("aria-expanded", String(openTargets.has(t.key)));
     place(r.tr);
     if (openTargets.has(t.key)) { fillTarget(r, t); place(r.detail); } else r.detail.remove();
@@ -383,7 +504,7 @@ function rateHistory(links) {
 function newTarget(key) {
   const r = { tr: el("tr", "row"), name: el("button", "name"), label: el("span"), sub: el("small", "sub"), service: el("td"), procs: el("td", "net"),
     open: el("td", "n"), seen: el("td", "n"), rx: el("span"), tx: el("span"), rxRate: el("small", "sub"), txRate: el("small", "sub"),
-    last: el("td", "n"), spark: newSpark(), detail: el("tr", "detail"), body: el("td") };
+    last: el("td", "n"), spark: newSpark(""), detail: el("tr", "detail"), body: el("td") };
   const cell = (cls, ...kids) => { const td = el("td", cls); td.append(...kids); return td; };
   r.name.type = "button";
   r.name.append(r.label, r.sub);
@@ -411,6 +532,7 @@ function fillTarget(r, t) {
   if (t.links.length > maxLinks) r.body.append(el("p", "hint", `… und ${t.links.length - maxLinks} weitere`));
 }
 
+addEventListener("resize", () => snap && render());
 for (const id of ["search", "sort", "helpers", "scripts", "scope", "ended"]) $(id).addEventListener("input", () => snap && render());
 $("aboutOpen").onclick = () => $("about").showModal();
 $("tabProcs").onclick = () => showTab(false);

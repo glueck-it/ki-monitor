@@ -12,7 +12,7 @@ they are connected to. It is a single file of about 7 MB with no installation an
 
 The user interface is in German. This is a condensed version of [README.de.md](README.de.md).
 
-![KI-Monitor, process view: AI programs as cards on top, below them the process tree of Claude Code with CPU, memory and network targets](assets/ki-monitor-processes.png)
+![KI-Monitor, process view: cores and memory in use on top, one row per AI program with its CPU history, below them the process tree of Claude Code](assets/ki-monitor-processes.png)
 
 ## Quick start
 
@@ -55,7 +55,9 @@ printed address.
   Open WebUI and ComfyUI. Any other program started with a GGUF model file appears under its own name.
 - **Form:** CLI, desktop app, editor, model server, or the program it is embedded in. "Claude Code (VS Code)" is the extension,
   "Claude Code (CLI)" the command in a terminal.
-- **CPU per core:** 100 % means one core is fully used. The bar turns yellow at 50 % and red at 90 %.
+- **Cores and memory in use:** two strips on top, divided by program, with the CPU and network history of all AI programs combined next to them.
+- **One row per program** with the number of cores it keeps busy and its history over the last 150 measurements (5 minutes by default), all on the same time axis.
+- **CPU per process:** 100 % means one core is fully used. Processes turn yellow at 50 % and red at 90 %; a program row turns yellow above one core.
 - **Network targets:** service, operator (Anthropic, Google, Microsoft, GitHub, Cloudflare, Fastly) or the peer process on the same machine.
 - **Databases:** recognized by program, or by the usual port and then marked as a guess ("vermutlich", "?").
 - **Scripts without AI** (Node.js, PHP, Python, PowerShell, Bash and others) are hidden until you tick "Skripte ohne KI" or press `a`.
@@ -63,7 +65,8 @@ printed address.
 ### Network tab
 
 The "Netzwerk" tab turns the view around: one row per target, with the processes that talk to it, open and recently closed connections and a
-history. Clicking the network column of a process opens the tab filtered to that process.
+history. The program rows switch to the network as well: data rate where the system releases it, otherwise the number of open connections.
+Clicking the network column of a process opens the tab filtered to that process.
 
 ![KI-Monitor, network tab: connections of Claude Code grouped by target](assets/ki-monitor-network.png)
 

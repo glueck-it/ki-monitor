@@ -103,6 +103,9 @@ func TestModel(t *testing.T) {
 			t.Errorf("%s: %q", tt.cmd, got)
 		}
 	}
+	if got := modelLabel(`D:\m\Qwen3.8-IQ3_S-00001-of-00002.gguf`); got != "Qwen3.8-IQ3_S" {
+		t.Errorf("GGUF-Modell: %q", got)
+	}
 	dir := t.TempDir()
 	m := filepath.Join(dir, "manifests", "registry.ollama.ai", "library", "gemma")
 	os.MkdirAll(m, 0o755)
@@ -442,6 +445,14 @@ func TestLinks(t *testing.T) {
 	}
 	if l[1].Rx != 400 || l[1].End != 4000 || !l[1].Older || l[1].Who != "Anthropic" || l[1].Scope != scopeInternet || l[1].Service != "HTTPS" {
 		t.Errorf("beendete Verbindung: %+v", l[1])
+	}
+	if rates, conns, rate := tr.load(); len(rates) != 1 || rates[l[0].Group] != 20 || conns != 1 || rate != 20 {
+		t.Errorf("Datenrate je Gruppe und gesamt: %v %d %v", rates, conns, rate)
+	}
+	tr.update(build([]rawProc{{PID: 1, Name: "claude", Start: 5}, {PID: 2, Name: "node", Start: 5}}, map[int][]rawConn{
+		1: {{Local: at("127.0.0.1:3"), Remote: at("127.0.0.1:4"), Counted: true, Rx: 60}}, 2: {conn("5", 80)}}), 6000, 2, false)
+	if rates, conns, rate := tr.load(); len(rates) != 2 || conns != 0 || rate != 0 {
+		t.Errorf("Rechnerinterne Verbindungen und Skripte ohne KI zählen nicht zur KI-Summe: %v %d %v", rates, conns, rate)
 	}
 }
 

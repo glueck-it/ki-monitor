@@ -8,34 +8,52 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <div>
+<div id="head">
+  <header>
     <h1>KI-Monitor</h1>
     <p id="host"></p>
-  </div>
-  <div class="meter"><span>CPU gesamt <b id="cpu"></b></span><div class="track"><i id="cpuBar"></i></div></div>
-  <div class="meter"><span>Arbeitsspeicher <b id="mem"></b></span><div class="track"><i id="memBar"></i></div></div>
-  <div id="actions">
-    <button id="aboutOpen" type="button">Über</button>
-    <button id="quit" type="button">Monitor beenden</button>
-  </div>
-</header>
+    <div id="actions">
+      <button id="aboutOpen" type="button">Über</button>
+      <button id="quit" type="button">Monitor beenden</button>
+    </div>
+  </header>
+  <section class="band" aria-label="Belegte Kerne">
+    <p><b id="cpu"></b><span id="cpuOf"></span></p>
+    <div><div class="strip" id="cpuStrip"></div><div class="ruler" id="cpuRuler" aria-hidden="true"></div></div>
+    <div class="total" id="aiCpu" title="Alle KI-Programme zusammen, ohne Datenbanken und Skripte ohne KI. Volle Höhe: Spitze, mindestens ein Kern."></div>
+  </section>
+  <section class="band" id="memBand" aria-label="Belegter Arbeitsspeicher">
+    <p><b id="mem"></b><span id="memOf"></span></p>
+    <div><div class="strip" id="memStrip"></div><div class="ruler" id="memRuler" aria-hidden="true"></div></div>
+    <div class="total" id="aiNet" title="Alle KI-Programme zusammen, ohne Verbindungen innerhalb dieses Rechners. Volle Höhe: Spitze."></div>
+  </section>
+</div>
 <p id="error" role="alert" hidden></p>
 
-<section id="groups" aria-label="Gruppen"></section>
-
-<div class="tools">
+<div id="view">
   <div id="tabs" role="group" aria-label="Ansicht">
     <button id="tabProcs" type="button" aria-pressed="true">Prozesse</button>
     <button id="tabNet" type="button" aria-pressed="false">Netzwerk</button>
   </div>
-  <input id="search" type="search" placeholder="Suchen: Name, PID, Port, Ziel …" aria-label="Suchen">
   <label><input id="scripts" type="checkbox"> <span id="scriptsLabel">Skripte ohne KI</span></label>
 </div>
 
+<section id="programs" class="scroll" aria-label="Programme">
+  <table>
+    <thead><tr>
+      <th>Programm</th><th class="n" id="nowHead"></th>
+      <th class="lane" id="laneHead"><span class="axis"><span id="laneFrom"></span><span>jetzt</span></span></th>
+      <th class="n">Spitze</th><th class="n p" title="Privater Arbeitsspeicher">Speicher</th><th class="n v">Empfangen</th><th class="n v">Gesendet</th>
+      <th class="n o">Verbindungen</th><th class="n">Prozesse</th>
+    </tr></thead>
+    <tbody id="groups"></tbody>
+  </table>
+</section>
+
 <main id="procView">
-  <section class="panel">
-    <div class="tools">
+  <section>
+    <div class="tools" id="procTools">
+      <input id="search" type="search" placeholder="Suchen: Name, PID, Port, Ziel …" aria-label="Suchen">
       <label>Sortierung
         <select id="sort">
           <option value="tree">Prozessbaum</option>
@@ -58,15 +76,15 @@
       </table>
     </div>
   </section>
-  <section class="panel" id="activity">
+  <section id="activity">
     <h2>Aktivität</h2>
     <p class="hint">Gestartete und beendete Prozesse. Was kürzer lebt als der Messabstand, fehlt.</p>
     <ol id="events"></ol>
   </section>
 </main>
 
-<section id="netView" class="panel" hidden>
-  <div class="tools">
+<section id="netView" hidden>
+  <div class="tools" id="netTools">
     <label>Ziele
       <select id="scope">
         <option value="">alle</option>
