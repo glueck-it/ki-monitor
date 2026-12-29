@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KI-Monitor</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>KI-Monitor</h1>
+    <p id="host"></p>
+  </div>
+  <div class="meter"><span>CPU gesamt <b id="cpu"></b></span><div class="track"><i id="cpuBar"></i></div></div>
+  <div class="meter"><span>Arbeitsspeicher <b id="mem"></b></span><div class="track"><i id="memBar"></i></div></div>
+  <div id="actions">
+    <button id="aboutOpen" type="button">Über</button>
+    <button id="quit" type="button">Monitor beenden</button>
+  </div>
+</header>
+<p id="error" role="alert" hidden></p>
+
+<section id="groups" aria-label="Gruppen"></section>
+
+<div class="tools">
+  <div id="tabs" role="group" aria-label="Ansicht">
+    <button id="tabProcs" type="button" aria-pressed="true">Prozesse</button>
+    <button id="tabNet" type="button" aria-pressed="false">Netzwerk</button>
+  </div>
+  <input id="search" type="search" placeholder="Suchen: Name, PID, Port, Ziel …" aria-label="Suchen">
+  <label><input id="scripts" type="checkbox"> <span id="scriptsLabel">Skripte ohne KI</span></label>
+</div>
+
+<main id="procView">
+  <section class="panel">
+    <div class="tools">
+      <label>Sortierung
+        <select id="sort">
+          <option value="tree">Prozessbaum</option>
+          <option value="cpu">CPU</option>
+          <option value="mem">Arbeitsspeicher</option>
+        </select>
+      </label>
+      <label><input id="helpers" type="checkbox"> <span id="helpersLabel">Hilfsprozesse</span></label>
+      <span id="count"></span>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr>
+          <th>Prozess</th><th>Sprache</th>
+          <th class="n" title="100 % heißt: ein Kern ist voll ausgelastet">CPU je Kern</th><th>Verlauf</th>
+          <th class="n" title="Privater Arbeitsspeicher">Speicher</th><th>Verlauf</th>
+          <th title="→ baut der Prozess auf, ← kommen herein">Netzwerk</th><th>Erkannt als</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="panel" id="activity">
+    <h2>Aktivität</h2>
+    <p class="hint">Gestartete und beendete Prozesse. Was kürzer lebt als der Messabstand, fehlt.</p>
+    <ol id="events"></ol>
+  </section>
+</main>
+
+<section id="netView" class="panel" hidden>
+  <div class="tools">
+    <label>Ziele
+      <select id="scope">
+        <option value="">alle</option>
+        <option>Internet</option>
+        <option>eigenes Netz</option>
+        <option>dieser Rechner</option>
+        <option value="db">Datenbanken</option>
+      </select>
+    </label>
+    <label><input id="ended" type="checkbox" checked> beendete Verbindungen</label>
+    <button id="procFilter" type="button" title="Filter aufheben" hidden></button>
+    <span id="netCount"></span>
+  </div>
+  <p class="hint">Gezeigt werden TCP-Verbindungen der hier erfassten Prozesse, nicht aller Programme des Rechners. Den Inhalt liest der Monitor nicht mit.
+    Was kürzer lebt als der Messabstand, fehlt. <span id="volumeHint"></span></p>
+  <div class="scroll">
+    <table>
+      <thead><tr>
+        <th>Ziel</th><th>Dienst</th><th>Prozesse</th><th class="n">Offen</th>
+        <th class="n" title="Offene und beendete Verbindungen seit dem Start, soweit noch vorgehalten">Gesehen</th>
+        <th id="netHist">Verlauf</th><th class="n v">Empfangen</th><th class="n v">Gesendet</th><th class="n">Zuletzt offen</th>
+      </tr></thead>
+      <tbody id="targets"></tbody>
+    </table>
+    <p id="noTargets" class="hint" hidden>Keine Verbindung passt zu den Filtern.</p>
+  </div>
+</section>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle">KI-Monitor <span id="version"></span></h2>
+  <p>Zeigt, was KI-Programme auf diesem Rechner starten, was sie verbrauchen und wohin sie sich verbinden.</p>
+  <ul>
+    <li><a href="https://dozent.net/produkte/ki-monitor" target="_blank" rel="noreferrer">Produktseite auf dozent.net</a></li>
+    <li><a href="https://github.com/glueck-it/ki-monitor" target="_blank" rel="noreferrer">Quelltext und neue Versionen auf GitHub</a></li>
+    <li><a href="https://dozent.net/informationen/impressum" target="_blank" rel="noreferrer">Impressum</a></li>
+  </ul>
+  <p class="hint">© 2026 Frank Glück (Glück IT), MIT-Lizenz. Der KI-Monitor stammt nicht von den Herstellern der angezeigten Programme;
+    deren Namen und Marken gehören den jeweiligen Inhabern.</p>
+  <form method="dialog"><button>Schließen</button></form>
+</dialog>
+<div id="tip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# Build output; released files are attached to the GitHub releases
+dist/
+ki-monitor
+*.exe
+*.test
+
+# Credentials and keys, in case test material lands in the folder
+.env
+*.pem
+*.key
+
+# Logs, editor and OS cruft
+*.log
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
