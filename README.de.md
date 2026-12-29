@@ -46,6 +46,10 @@ Zeile eines Programms gelb, wenn es mehr als einen Kern belegt.
 
 ## Was angezeigt wird
 
+Unter Volllast in der dunklen Ansicht: Ein lokales Modell und Claude Code belegen den größten Teil der 24 Kerne.
+
+![KI-Monitor in der dunklen Ansicht unter Volllast: 24 von 24 Kernen belegt, die meisten durch den Modell-Server Strata und Claude Code](assets/ki-monitor-dark-load.png)
+
 - **Belegte Kerne und Arbeitsspeicher** oben in der Browser-Ansicht, aufgeteilt nach Programmen. Daneben laufen CPU und Netz aller
   KI-Programme zusammen; beim Netz zählt dort nur, was den Rechner verlässt.
 - **Je Programm eine Zeile** mit dem Verlauf der letzten 150 Messungen (in der Grundeinstellung 5 Minuten), alle auf derselben Zeitachse.

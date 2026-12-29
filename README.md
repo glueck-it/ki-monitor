@@ -48,6 +48,10 @@ printed address.
 
 ## What it shows
 
+Under full load in dark mode: a local model and Claude Code use most of the 24 cores.
+
+![KI-Monitor in dark mode under full load: 24 of 24 cores in use, most of them by the Strata model server and Claude Code](assets/ki-monitor-dark-load.png)
+
 - **AI programs and their descendants:** Claude Code, Claude Desktop, Codex, ChatGPT, Copilot, Gemini, Antigravity, Cursor, Windsurf, Kiro,
   VS Code, OpenCode and Aider.
 - **Local models:** Ollama, Strata, RustingStrata, llama.cpp, LM Studio, Jan, GPT4All, AnythingLLM, Cherry Studio, Msty, KoboldCpp, LocalAI,
